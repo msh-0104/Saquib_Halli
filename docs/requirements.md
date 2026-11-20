@@ -1,15 +1,5 @@
 # Todo App Requirements
 
-## Intake & context (from attached deliverables → “Key Deliverables > Analysis”)
-- Goal: use **AI assistants** to identify gaps/enhancements for an existing “brownfield” app, and then **track implementation via Jira** (Epics → Stories → Tasks) with HITL reviews.
-- Constraints explicitly stated:
-  - Work must be under project **`mm-learning-group-1`**
-  - Emphasis is orchestration + SDLC workflow (requirements → plan → design → dev → test → deploy → docs), not app complexity.
-
-Because the documents don’t describe the *actual chosen application* or its current pain points/features, the best we can do (without inventing app details) is to create a Jira backlog focused on **AI-assistant–driven SDLC enhancements** that are universally applicable to your capstone workflow.
-
----
-
 ## 1) Enhancement candidates identified using AI Assistant (grouped by theme)
 
 ### Theme A — Requirements & backlog quality (AI-assisted)
