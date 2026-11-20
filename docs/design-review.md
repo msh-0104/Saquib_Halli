@@ -1,5 +1,5 @@
-## 1) Design and Wireframes
-### Goals
+## Todo App — Design and Wireframes
+### 1) Goals
 - Build a **Design Assistant** that generates **per-artifact** deliverables:
   - Architecture document/diagram
   - HLD
