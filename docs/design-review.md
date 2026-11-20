@@ -1,4 +1,4 @@
-## 1) Updated intake & scope
+## 1) Design and Wireframes
 ### Goals
 - Build a **Design Assistant** that generates **per-artifact** deliverables:
   - Architecture document/diagram
@@ -347,8 +347,3 @@ If you want, I can look this up via the Confluence API (if you have connectivity
 - [ ] Mermaid rendering strategy in Confluence confirmed  
 - [ ] Per-artifact templates approved (required sections + validation rules)  
 - [ ] API contracts reviewed (generate + publish + error codes)  
-
-### 3 quick items I need from you to finalize the **complete LLD** and “ready-to-build” Confluence publisher details
-1) Confluence **space key** (or confirm I should publish to your personal space only)  
-2) A **parent pageId** (or confirm publish to space root)  
-3) Preferred auth: **user OAuth** (publish as user) or **service account** (publish as system)
