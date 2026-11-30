@@ -53,7 +53,7 @@ def main():
     artifact_zip_path = os.path.join("artifacts", "todo_app_bundle.zip")
     
     # Essential items to include in the deployment bundle
-    include_items = ["src", "tests", "server.py", "service.py", "build.py", "pyproject.toml", "README.md", "todo.db"]
+    include_items = ["src", "tests", "server.py", "build.py", "pyproject.toml", "README.md", "todo.db"]
     
     with zipfile.ZipFile(artifact_zip_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
         for item in include_items:

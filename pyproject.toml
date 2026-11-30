@@ -9,4 +9,8 @@ description = "AI-driven SDLC Capstone Project - Brownfield Todo App"
 authors = [{ name = "Mohammad Sakib Halli" }]
 dependencies = [
     "pytest>=8.0.0",
+    "pytest-html>=4.0.0",
+    "fastapi>=0.100.0",
+    "uvicorn>=0.23.0",
+    "httpx>=0.24.0",
 ]

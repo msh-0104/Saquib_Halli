@@ -120,3 +120,15 @@ def test_sqlite_persistence_across_restart():
 
     # Cleanup
     new_service.delete(task_id)
+
+def test_get_task_by_id_endpoint():
+    """Verify GET /tasks/{id} returns the created task and 404 once deleted."""
+    task_id = client.post("/tasks", json={"title": "Get By Id Task"}).json()["id"]
+
+    res = client.get(f"/tasks/{task_id}")
+    assert res.status_code == 200
+    assert res.json()["id"] == task_id
+    assert res.json()["title"] == "Get By Id Task"
+
+    client.delete(f"/tasks/{task_id}")
+    assert client.get(f"/tasks/{task_id}").status_code == 404

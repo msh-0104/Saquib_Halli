@@ -34,7 +34,7 @@ class TaskUpdateRequest(BaseModel):
 @app.post("/tasks", status_code=201)
 def create_task(req: TaskCreateRequest):
     try:
-        task = service.create(TaskCreate(**req.dict()))
+        task = service.create(TaskCreate(**req.model_dump()))
         return task
     except ValidationError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -46,10 +46,17 @@ def list_tasks(q: Optional[str] = None, status: Optional[str] = None):
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
+@app.get("/tasks/{task_id}")
+def get_task(task_id: int):
+    try:
+        return service.get(task_id)
+    except NotFoundError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
 @app.put("/tasks/{task_id}")
 def update_task(task_id: int, req: TaskUpdateRequest):
     try:
-        return service.update(task_id, TaskUpdate(**req.dict()))
+        return service.update(task_id, TaskUpdate(**req.model_dump()))
     except NotFoundError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except ValidationError as e:

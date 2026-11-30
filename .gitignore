@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+todo.db
+todo.db-wal
+todo.db-shm
+node_modules/
+playwright-report/
+test-results/
+artifacts/server.log
+artifacts/server.err.log
+artifacts/server.pid
