@@ -1,61 +1,71 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, APIRequestContext } from '@playwright/test';
 
 type Task = {
-  id: number | string;
+  id: number;
   title: string;
-  status?: 'pending' | 'done' | string;
-  priority?: string;
-  due_date?: string | null;
+  status: 'pending' | 'done';
+  priority: number;
+  due_date: string | null;
 };
 
-async function createTask(request, title: string): Promise<Task> {
-  const res = await request.post('/tasks', { data: { title } });
-  expect(res.ok()).toBeTruthy();
+const runId = Date.now().toString(36);
+const unique = (base: string) => `${base} ${runId}`;
+
+async function createTask(request: APIRequestContext, title: string, extra: object = {}): Promise<Task> {
+  const res = await request.post('/tasks', { data: { title, ...extra } });
+  expect(res.status()).toBe(201);
   return await res.json();
 }
 
-async function getTask(request, id: Task['id']) {
-  return await request.get(`/tasks/${id}`);
-}
-
-async function updateTask(request, id: Task['id'], patch: any) {
-  return await request.patch(`/tasks/${id}`, { data: patch });
-}
-
-async function deleteTask(request, id: Task['id']) {
-  return await request.delete(`/tasks/${id}`);
-}
-
-async function searchTasks(request, query: string, status: string) {
-  // Example query contract: /tasks/search?query=Write&status=pending
-  return await request.get(`/tasks/search`, { params: { query, status } });
-}
+const getTask = (request: APIRequestContext, id: number) => request.get(`/tasks/${id}`);
+const updateTask = (request: APIRequestContext, id: number, patch: object) =>
+  request.put(`/tasks/${id}`, { data: patch });
+const deleteTask = (request: APIRequestContext, id: number) => request.delete(`/tasks/${id}`);
+const searchTasks = (request: APIRequestContext, q: string, status: string) =>
+  request.get('/tasks', { params: { q, status } });
 
 test.describe('Todo Enhancements - API (Playwright)', () => {
-  test('Health check', async ({ request }) => {
-    const res = await request.get('/health');
+  const createdIds: number[] = [];
+
+  async function create(request: APIRequestContext, title: string, extra: object = {}) {
+    const task = await createTask(request, title, extra);
+    createdIds.push(task.id);
+    return task;
+  }
+
+  test.afterEach(async ({ request }) => {
+    while (createdIds.length) {
+      await deleteTask(request, createdIds.pop()!);
+    }
+  });
+
+  test('Health check (OpenAPI schema is served)', async ({ request }) => {
+    const res = await request.get('/openapi.json');
     expect(res.ok()).toBeTruthy();
+    const schema = await res.json();
+    expect(schema.paths).toHaveProperty('/tasks');
+    expect(schema.paths).toHaveProperty('/tasks/{task_id}');
   });
 
   // ---------------------------
   // User Story 1: Persistence
   // ---------------------------
 
-  test('Persisted tasks remain available after application restart (contract test)', async ({ request }) => {
-    // NOTE: Real "restart" cannot be performed from Playwright alone.
-    // Execute this as a two-step test in pipeline:
-    // step 1 creates task and stores ID, step 2 runs after server restart and verifies.
-    // This test asserts persistence behavior if server stays up.
-    const task = await createTask(request, '<title>');
+  test('Created task can be fetched back by id', async ({ request }) => {
+    // A real restart cannot be done from Playwright; ci/two_phase_persistence_test.ps1 covers that.
+    const title = unique('Persisted task');
+    const task = await create(request, title);
     const res = await getTask(request, task.id);
-    expect(res.ok()).toBeTruthy();
+    expect(res.status()).toBe(200);
     const fetched = await res.json();
-    expect(fetched.title).toBe('<title>');
+    expect(fetched.id).toBe(task.id);
+    expect(fetched.title).toBe(title);
+    expect(fetched.status).toBe('pending');
   });
 
-  test('SQLite enforces non-empty title at the storage layer (create rejects empty title)', async ({ request }) => {
+  test('Create rejects empty title', async ({ request }) => {
     const res = await request.post('/tasks', { data: { title: '' } });
-    expect(res.ok()).toBeFalsy();
+    expect(res.status()).toBe(400);
   });
 
   // ---------------------------
@@ -63,39 +73,44 @@ test.describe('Todo Enhancements - API (Playwright)', () => {
   // ---------------------------
 
   test('Edit an existing task title successfully', async ({ request }) => {
-    const task = await createTask(request, '<original_title>');
-    const res = await updateTask(request, task.id, { title: '<updated_title>' });
-    expect(res.ok()).toBeTruthy();
+    const task = await create(request, unique('Original title'));
+    const newTitle = unique('Updated title');
+    const res = await updateTask(request, task.id, { title: newTitle });
+    expect(res.status()).toBe(200);
 
     const getRes = await getTask(request, task.id);
-    expect(getRes.ok()).toBeTruthy();
-    const updated = await getRes.json();
-    expect(updated.title).toBe('<updated_title>');
+    expect(getRes.status()).toBe(200);
+    expect((await getRes.json()).title).toBe(newTitle);
   });
 
   test('Edit rejects whitespace-only task title', async ({ request }) => {
-    const task = await createTask(request, '<original_title>');
+    const title = unique('Original title');
+    const task = await create(request, title);
     const res = await updateTask(request, task.id, { title: '   ' });
-    expect(res.ok()).toBeFalsy();
+    expect(res.status()).toBe(400);
 
     const getRes = await getTask(request, task.id);
-    expect(getRes.ok()).toBeTruthy();
-    const fetched = await getRes.json();
-    expect(fetched.title).toBe('<original_title>');
+    expect(getRes.status()).toBe(200);
+    expect((await getRes.json()).title).toBe(title);
+  });
+
+  test('Edit a non-existent task returns not found', async ({ request }) => {
+    const res = await updateTask(request, 999999999, { title: 'Nope' });
+    expect(res.status()).toBe(404);
   });
 
   test('Delete an existing task successfully', async ({ request }) => {
-    const task = await createTask(request, '<title>');
+    const task = await createTask(request, unique('Delete me'));
     const delRes = await deleteTask(request, task.id);
-    expect(delRes.ok()).toBeTruthy();
+    expect(delRes.status()).toBe(204);
 
     const getRes = await getTask(request, task.id);
-    expect(getRes.ok()).toBeFalsy();
+    expect(getRes.status()).toBe(404);
   });
 
   test('Delete a non-existent task returns not found', async ({ request }) => {
-    const res = await deleteTask(request, '<non_existent_task_id>');
-    expect(res.ok()).toBeFalsy();
+    const res = await deleteTask(request, 999999999);
+    expect(res.status()).toBe(404);
   });
 
   // ---------------------------
@@ -103,28 +118,27 @@ test.describe('Todo Enhancements - API (Playwright)', () => {
   // ---------------------------
 
   test.describe('Filter/search by keyword + status', () => {
-    const cases = [
-      { query: 'Write', status: 'pending' },
-      { query: 'Write', status: 'done' }
-    ];
+    const cases = [{ status: 'pending' }, { status: 'done' }];
 
     for (const c of cases) {
-      test(`Search for query="${c.query}" status="${c.status}"`, async ({ request }) => {
-        // Test data (ensure your API supports setting status)
-        const t1 = await createTask(request, 'Write report');
-        await updateTask(request, t1.id, { status: 'pending' });
+      test(`Search for keyword with status="${c.status}"`, async ({ request }) => {
+        const keyword = `Write${runId}${c.status}`;
+        const pending = await create(request, `${keyword} report`, { status: 'pending' });
+        const done = await create(request, `${keyword} tests`, { status: 'done' });
+        const other = await create(request, unique('Unrelated'), { status: c.status });
 
-        const t2 = await createTask(request, 'Write tests');
-        await updateTask(request, t2.id, { status: 'done' });
-
-        const res = await searchTasks(request, c.query, c.status);
-        expect(res.ok()).toBeTruthy();
-
+        const res = await searchTasks(request, keyword, c.status);
+        expect(res.status()).toBe(200);
         const results: Task[] = await res.json();
 
-        // Minimal assertion: returned items all match the filter.
+        const expected = c.status === 'pending' ? pending : done;
+        const excluded = c.status === 'pending' ? done : pending;
+
+        expect(results.map(r => r.id)).toEqual([expected.id]);
+        expect(results.map(r => r.id)).not.toContain(excluded.id);
+        expect(results.map(r => r.id)).not.toContain(other.id);
         for (const r of results) {
-          expect(r.title).toContain(c.query);
+          expect(r.title.toLowerCase()).toContain(keyword.toLowerCase());
           expect(r.status).toBe(c.status);
         }
       });
@@ -132,8 +146,7 @@ test.describe('Todo Enhancements - API (Playwright)', () => {
   });
 
   test('Search rejects invalid status value', async ({ request }) => {
-    // If your implementation returns 400 for invalid status:
     const res = await searchTasks(request, 'Write', 'DONEE');
-    expect(res.ok()).toBeFalsy();
+    expect(res.status()).toBe(400);
   });
 });
